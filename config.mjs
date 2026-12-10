@@ -22,3 +22,9 @@ export const ALLOWED_ARTWORK_HOSTS = new Set([
 ]);
 export const TIKFINITY_WS_URL = process.env.TIKFINITY_WS_URL?.trim() || "ws://localhost:21213/";
 export const TIKFINITY_ENABLED = process.env.TIKFINITY_ENABLED !== "0";
+
+// Peticiones del público: para aceptar pedidos por título (!sr canción) hace
+// falta una API key gratuita de YouTube Data; sin key solo funcionan links.
+export const YOUTUBE_API_KEY = process.env.YOUTUBE_API_KEY?.trim() || "";
+export const REQUEST_COOLDOWN_MS = Math.max(0, Number(process.env.REQUEST_COOLDOWN_SECONDS || 60)) * 1000;
+export const MAX_QUEUE_LENGTH = Math.max(1, Number(process.env.MAX_QUEUE || 30));
