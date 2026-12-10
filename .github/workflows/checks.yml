@@ -19,9 +19,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install dependencies
+        run: npm install
       - name: Check JavaScript syntax
         run: |
           node --check server.mjs
+          node --check tikfinity.mjs
           node --check overlay.js
           node --check extension/content.js
           node --check extension/background.js
