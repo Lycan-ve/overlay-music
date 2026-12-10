@@ -8,8 +8,10 @@ import { fileURLToPath } from "node:url";
 
 import { runTikfinityNormalizationChecks, runTikfinityBridgeChecks } from "./tikfinity-checks.mjs";
 import { runBridgeChecks } from "./bridge-checks.mjs";
+import { runQueueChecks } from "./queue-checks.mjs";
 
 runTikfinityNormalizationChecks();
+runQueueChecks();
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const token = "overlay-music-smoke-test-token";
@@ -64,7 +66,13 @@ try {
   await waitForServer();
   await runBridgeChecks({ baseUrl, token });
   await runTikfinityBridgeChecks({ baseUrl, token });
-  console.log("OK: overlay HTML/CSS/JS, token, actualización, estado y TikFinity.");
+  const queueResponse = await fetch(baseUrl + "/api/queue");
+  assert.equal(queueResponse.status, 200, "GET /api/queue debe responder 200");
+  const queueSnapshot = await queueResponse.json();
+  assert.ok(Array.isArray(queueSnapshot.queue), "La cola debe exponer su lista");
+  const playerResponse = await fetch(baseUrl + "/player");
+  assert.equal(playerResponse.status, 200, "GET /player debe servir el reproductor");
+  console.log("OK: overlay, token, actualización, estado, TikFinity y cola de peticiones.");
 } finally {
   child.kill("SIGTERM");
   await Promise.race([once(child, "exit"), delay(1500)]);
