@@ -1,12 +1,24 @@
 import http from "node:http";
-import { HOST, PORT, TIKFINITY_ENABLED, TIKFINITY_WS_URL } from "./config.mjs";
+import {
+  HOST,
+  MAX_QUEUE_LENGTH,
+  PORT,
+  REQUEST_COOLDOWN_MS,
+  TIKFINITY_ENABLED,
+  TIKFINITY_WS_URL,
+  YOUTUBE_API_KEY,
+} from "./config.mjs";
 import { loadToken } from "./token.mjs";
 import { createTikFinityClient } from "./tikfinity.mjs";
+import { parseRequest } from "./request-parser.mjs";
+import { resolveVideo } from "./youtube-resolve.mjs";
+import { createSongQueue } from "./song-queue.mjs";
 import { applyTrackPayload, clearTrack } from "./track-state.mjs";
 import { createRequestHandler } from "./routes.mjs";
 
 async function main() {
   const token = await loadToken();
+  const queue = createSongQueue({ cooldownMs: REQUEST_COOLDOWN_MS, maxLength: MAX_QUEUE_LENGTH });
 
   const tikfinityState = { connected: false, lastEventAt: 0, lastSongAt: 0 };
   const tikfinityEvents = new Map();
@@ -18,6 +30,21 @@ async function main() {
       onSong: (song) => {
         applyTrackPayload({ source: "tikfinity", ...song });
         tikfinityState.lastSongAt = Date.now();
+      },
+      onChat: async (data) => {
+        const parsed = parseRequest(String(data?.comment ?? data?.message ?? ""));
+        if (!parsed) return;
+        const user = String(data?.uniqueId || data?.nickname || "anon");
+        let videoId = parsed.videoId;
+        if (!videoId && YOUTUBE_API_KEY) {
+          const resolved = await resolveVideo(YOUTUBE_API_KEY, parsed.query);
+          if (resolved) {
+            videoId = resolved.videoId;
+            parsed.title = resolved.title;
+          }
+        }
+        const result = queue.enqueue({ videoId, query: parsed.query, requestedBy: user });
+        if (result.ok && parsed.title) result.item.title = parsed.title;
       },
       onStateChange: (connected) => {
         tikfinityState.connected = connected;
@@ -34,16 +61,23 @@ async function main() {
   }
 
   const server = http.createServer(
-    createRequestHandler({ token, tikfinityState, tikfinityEvents })
+    createRequestHandler({ token, tikfinityState, tikfinityEvents, queue })
   );
 
   server.listen(PORT, HOST, () => {
     console.log("");
     console.log("Overlay Music Bridge listo.");
     console.log("Overlay de OBS: http://" + HOST + ":" + PORT + "/overlay");
+    console.log("Reproductor de peticiones: http://" + HOST + ":" + PORT + "/player");
     console.log("Vista de prueba: http://" + HOST + ":" + PORT + "/overlay?demo=1");
     console.log("Token para la extensión (guárdalo en sus opciones):");
     console.log(token);
+    console.log("");
+    console.log("Peticiones del público: !sr <canción o link de YouTube> en el chat.");
+    console.log("Cola actual: http://" + HOST + ":" + PORT + "/api/queue");
+    if (!YOUTUBE_API_KEY) {
+      console.log("Sin YOUTUBE_API_KEY solo se aceptan peticiones con link de YouTube.");
+    }
     console.log("");
     if (TIKFINITY_ENABLED) {
       console.log("Fuente TikFinity: " + TIKFINITY_WS_URL);
