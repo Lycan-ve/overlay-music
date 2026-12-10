@@ -46,6 +46,11 @@
         await advance();
         return;
       }
+      // Petición sin video resuelto (sin API key o sin resultados útiles): se salta.
+      if (snapshot.playing && !snapshot.playing.videoId) {
+        await advance();
+        return;
+      }
       const videoId = snapshot.playing && snapshot.playing.videoId;
       if (videoId && videoId !== currentVideoId && ready) {
         currentVideoId = videoId;
