@@ -4,20 +4,29 @@ import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { createTikFinityClient } from "./tikfinity.mjs";
+
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const HOST = "127.0.0.1";
 const PORT = Number(process.env.MUSIC_BRIDGE_PORT || 4317);
 const TOKEN_FILE = join(ROOT, ".music-bridge-token");
 const STALE_AFTER_MS = 20_000;
+// Las fuentes que emiten un solo evento por canción (como TikFinity) no envían
+// avances periódicos, así que su estado caduca más despacio.
+const SOURCE_STALE_AFTER_MS = new Map([["tikfinity", 10 * 60_000]]);
 const MAX_BODY_BYTES = 12 * 1024;
-const ALLOWED_SOURCES = new Set(["youtube", "youtube_music"]);
+const ALLOWED_SOURCES = new Set(["youtube", "youtube_music", "tikfinity"]);
 const ALLOWED_ARTWORK_HOSTS = new Set([
   "i.ytimg.com",
   "yt3.ggpht.com",
   "yt4.ggpht.com",
   "lh3.googleusercontent.com",
   "yt3.googleusercontent.com",
+  "i.scdn.co",
+  "mosaic.scdn.co",
 ]);
+const TIKFINITY_WS_URL = process.env.TIKFINITY_WS_URL?.trim() || "ws://localhost:21213/";
+const TIKFINITY_ENABLED = process.env.TIKFINITY_ENABLED !== "0";
 
 let nowPlaying = null;
 
@@ -106,6 +115,7 @@ function safeTrackUrl(value) {
       (parsed.hostname === "youtube.com" ||
        parsed.hostname === "www.youtube.com" ||
        parsed.hostname === "music.youtube.com" ||
+       parsed.hostname === "open.spotify.com" ||
        parsed.hostname.endsWith(".youtube.com"));
     return allowed ? parsed.href : "";
   } catch {
@@ -116,6 +126,10 @@ function safeTrackUrl(value) {
 function boundedNumber(value, max) {
   const number = Number(value);
   return Number.isFinite(number) ? Math.max(0, Math.min(max, Math.floor(number))) : 0;
+}
+
+function staleAfterMsFor(source) {
+  return SOURCE_STALE_AFTER_MS.get(source) ?? STALE_AFTER_MS;
 }
 
 async function serveStatic(response, filename, contentType) {
@@ -132,8 +146,69 @@ async function serveStatic(response, filename, contentType) {
   }
 }
 
+function applyTrackPayload(payload) {
+  const title = typeof payload.title === "string" ? payload.title.trim().slice(0, 180) : "";
+  if (!title) {
+    nowPlaying = null;
+    return { ok: true, cleared: true };
+  }
+
+  const source = typeof payload.source === "string" ? payload.source : "";
+  if (!ALLOWED_SOURCES.has(source)) {
+    return { error: "unsupported_source" };
+  }
+
+  const track = {
+    source,
+    title,
+    artist: typeof payload.artist === "string" ? payload.artist.trim().slice(0, 180) : "",
+    artworkUrl: safeArtworkUrl(payload.artworkUrl),
+    trackUrl: safeTrackUrl(payload.trackUrl),
+    durationMs: boundedNumber(payload.durationMs, 86_400_000),
+    progressMs: boundedNumber(payload.progressMs, 86_400_000),
+    isPlaying: payload.isPlaying === true,
+    updatedAt: Date.now(),
+  };
+
+  if (track.durationMs > 0 && track.progressMs > track.durationMs) {
+    track.progressMs = track.durationMs;
+  }
+
+  nowPlaying = track;
+  return { ok: true };
+}
+
 async function main() {
   const token = await loadToken();
+
+  const tikfinityState = { connected: false, lastEventAt: 0, lastSongAt: 0 };
+  const tikfinityEvents = new Map();
+
+  let tikfinity = null;
+  if (TIKFINITY_ENABLED) {
+    tikfinity = createTikFinityClient({
+      url: TIKFINITY_WS_URL,
+      onSong: (song) => {
+        applyTrackPayload({ source: "tikfinity", ...song });
+        tikfinityState.lastSongAt = Date.now();
+      },
+      onStateChange: (connected) => {
+        tikfinityState.connected = connected;
+        // Si TikFinity se desconecta, limpiamos su pista para no mostrar
+        // metadatos congelados en el overlay.
+        if (!connected && nowPlaying?.source === "tikfinity") {
+          nowPlaying = null;
+        }
+      },
+      onEventSeen: (eventName) => {
+        const seen = tikfinityEvents.get(eventName) ?? { count: 0, lastAt: 0 };
+        seen.count += 1;
+        seen.lastAt = Date.now();
+        tikfinityEvents.set(eventName, seen);
+        tikfinityState.lastEventAt = seen.lastAt;
+      },
+    });
+  }
 
   const server = http.createServer(async (request, response) => {
     const url = new URL(request.url || "/", "http://" + HOST);
@@ -163,8 +238,24 @@ async function main() {
     }
 
     if (request.method === "GET" && url.pathname === "/api/now-playing") {
-      const fresh = nowPlaying && Date.now() - nowPlaying.updatedAt <= STALE_AFTER_MS;
+      const fresh = nowPlaying && Date.now() - nowPlaying.updatedAt <= staleAfterMsFor(nowPlaying.source);
       sendJson(response, 200, { track: fresh ? nowPlaying : null });
+      return;
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/tikfinity/status") {
+      const events = [...tikfinityEvents.entries()]
+        .map(([name, seen]) => ({ name, count: seen.count, lastAt: seen.lastAt }))
+        .sort((a, b) => b.lastAt - a.lastAt)
+        .slice(0, 20);
+      sendJson(response, 200, {
+        enabled: TIKFINITY_ENABLED,
+        url: TIKFINITY_WS_URL,
+        connected: tikfinityState.connected,
+        lastEventAt: tikfinityState.lastEventAt,
+        lastSongAt: tikfinityState.lastSongAt,
+        events,
+      });
       return;
     }
 
@@ -182,36 +273,13 @@ async function main() {
         return;
       }
 
-      const title = typeof payload.title === "string" ? payload.title.trim().slice(0, 180) : "";
-      if (!title) {
-        nowPlaying = null;
-        sendJson(response, 200, { ok: true, cleared: true });
+      const result = applyTrackPayload(payload);
+      if (result.error) {
+        sendJson(response, 400, { error: result.error });
         return;
       }
 
-      const source = typeof payload.source === "string" ? payload.source : "";
-      if (!ALLOWED_SOURCES.has(source)) {
-        sendJson(response, 400, { error: "unsupported_source" });
-        return;
-      }
-
-      nowPlaying = {
-        source,
-        title,
-        artist: typeof payload.artist === "string" ? payload.artist.trim().slice(0, 180) : "",
-        artworkUrl: safeArtworkUrl(payload.artworkUrl),
-        trackUrl: safeTrackUrl(payload.trackUrl),
-        durationMs: boundedNumber(payload.durationMs, 86_400_000),
-        progressMs: boundedNumber(payload.progressMs, 86_400_000),
-        isPlaying: payload.isPlaying === true,
-        updatedAt: Date.now(),
-      };
-
-      if (nowPlaying.durationMs > 0 && nowPlaying.progressMs > nowPlaying.durationMs) {
-        nowPlaying.progressMs = nowPlaying.durationMs;
-      }
-
-      sendJson(response, 200, { ok: true });
+      sendJson(response, 200, result);
       return;
     }
 
@@ -226,7 +294,19 @@ async function main() {
     console.log("Token para la extensión (guárdalo en sus opciones):");
     console.log(token);
     console.log("");
+    if (TIKFINITY_ENABLED) {
+      console.log("Fuente TikFinity: " + TIKFINITY_WS_URL);
+      console.log("Estado de TikFinity: http://" + HOST + ":" + PORT + "/api/tikfinity/status");
+    } else {
+      console.log("Fuente TikFinity desactivada (TIKFINITY_ENABLED=0).");
+    }
+    console.log("");
     console.log("El servidor escucha solo en 127.0.0.1. Pulsa Ctrl+C para detenerlo.");
+  });
+
+  process.on("SIGTERM", () => {
+    tikfinity?.stop();
+    server.close(() => process.exit(0));
   });
 }
 
