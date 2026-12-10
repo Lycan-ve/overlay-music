@@ -22,6 +22,12 @@ const demoTrack = {
   updatedAt: Date.now()
 };
 
+const SOURCE_NAMES = {
+  youtube: "YOUTUBE",
+  youtube_music: "YOUTUBE MUSIC",
+  tikfinity: "TIKFINITY"
+};
+
 let currentTrackKey = "";
 
 function formatTime(milliseconds) {
@@ -61,7 +67,7 @@ function render(track) {
     showCover(track.artworkUrl || "");
   }
 
-  sourceLabel.textContent = track.source === "youtube_music" ? "YOUTUBE MUSIC" : "YOUTUBE";
+  sourceLabel.textContent = SOURCE_NAMES[track.source] || "YOUTUBE";
   const playing = track.isPlaying === true;
   card.classList.toggle("paused", !playing);
   playbackText.textContent = playing ? "REPRODUCIENDO" : "EN PAUSA";
