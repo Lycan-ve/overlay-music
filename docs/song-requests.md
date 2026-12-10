@@ -13,11 +13,24 @@ cola que el reproductor del overlay reproduce sola.
    API oficial de datos de YouTube.
 4. `song-queue.mjs` encola la petición con cooldown por usuario (60 s por
    defecto), deduplicación y tope de cola (30 por defecto).
-5. Abre `http://127.0.0.1:4317/player` como fuente Navegador en OBS: reproduce
-   la cola con el reproductor IFrame de YouTube, muestra "título · pedido por
+5. Abre el reproductor como fuente "Enlace" de TikTok LIVE Studio u OBS con
+   `http://localtest.me:4317/player` (o `127.0.0.1:4317/player` en OBS):
+   reproduce la cola con el IFrame de YouTube, muestra "título · pedido por
    @usuario" y las 3 siguientes. Al terminar (o si un video falla) avanza sola.
 6. Consulta `GET /api/queue` para ver la cola; `DELETE /api/queue` con el token
    la vacía.
+
+## Videos no disponibles
+
+Algunos videos no se pueden reproducir fuera de YouTube (el dueño bloqueó la
+inserción, restricción de edad o bloqueo regional). El puente lo atenúa así:
+
+- Al resolver un título se revisan los 3 primeros resultados y se elige el
+  primero que sea público y permita inserción (coste extra: 1 unidad de cuota).
+- Si ningún resultado sirve, la petición no entra a la cola.
+- En reproducción, si un video da error (por ejemplo bloqueo regional
+  descubierto tarde), el reproductor lo salta y avanza con la siguiente
+  petición; igual con peticiones que quedaron sin video resuelto.
 
 ## Variables de entorno
 
