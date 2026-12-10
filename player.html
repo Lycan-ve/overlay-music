@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Overlay Music · Peticiones</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; width: 100%; height: 100%; background: transparent; font-family: system-ui, sans-serif; }
+  #stage { display: flex; flex-direction: column; height: 100%; }
+  #video { flex: 1; min-height: 0; }
+  #panel { padding: 10px 14px; background: rgba(0,0,0,.65); color: #fff; border-radius: 10px; margin: 10px; }
+  #now-title { font-size: 18px; font-weight: 600; }
+  #now-by { font-size: 13px; opacity: .8; margin-top: 2px; }
+  #next { margin: 6px 0 0; padding: 0 0 0 16px; list-style: disc; font-size: 12px; opacity: .75; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="video"></div>
+  <div id="panel">
+    <div id="now-title">Esperando peticiones…</div>
+    <div id="now-by">Escribe !sr &lt;canción&gt; en el chat</div>
+    <ul id="next"></ul>
+  </div>
+</div>
+<script src="/player.js"></script>
+</body>
+</html>
