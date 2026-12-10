@@ -6,9 +6,33 @@ import { setTimeout as delay } from "node:timers/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { looksLikeSongEvent, normalizeSongEvent } from "../tikfinity.mjs";
+
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const token = "overlay-music-smoke-test-token";
 const portProbe = createServer();
+
+// Normalización de eventos de canción de TikFinity.
+assert.equal(looksLikeSongEvent("gift"), false, "gift no es un evento de canción");
+assert.equal(looksLikeSongEvent("SongChange"), true, "songChange debe detectarse como canción");
+
+const normalized = normalizeSongEvent({
+  event: "song",
+  data: {
+    title: "Canción de prueba",
+    artist: "Artista de prueba",
+    coverArt: "https://i.scdn.co/image/abc",
+    duration: 214,
+    progress: 30,
+    state: "playing"
+  }
+});
+assert.equal(normalized?.title, "Canción de prueba");
+assert.equal(normalized?.artist, "Artista de prueba");
+assert.equal(normalized?.durationMs, 214000, "la duración en segundos debe convertirse a milisegundos");
+assert.equal(normalized?.progressMs, 30000);
+assert.equal(normalized?.isPlaying, true);
+assert.equal(normalizeSongEvent({ event: "chat", data: { comment: "hola" } }), null);
 
 portProbe.listen(0, "127.0.0.1");
 await once(portProbe, "listening");
@@ -25,7 +49,8 @@ const child = spawn(process.execPath, ["server.mjs"], {
   env: {
     ...process.env,
     MUSIC_BRIDGE_TOKEN: token,
-    MUSIC_BRIDGE_PORT: String(port)
+    MUSIC_BRIDGE_PORT: String(port),
+    TIKFINITY_ENABLED: "0"
   },
   stdio: ["ignore", "pipe", "pipe"]
 });
@@ -113,6 +138,34 @@ try {
   });
   assert.equal(invalidSource.status, 400, "El puente debe rechazar fuentes desconocidas");
 
+  const tikfinityStatusResponse = await fetch(baseUrl + "/api/tikfinity/status");
+  assert.equal(tikfinityStatusResponse.status, 200, "El estado de TikFinity debe responder 200");
+  const tikfinityStatus = await tikfinityStatusResponse.json();
+  assert.equal(tikfinityStatus.enabled, false, "TikFinity debe estar desactivado en la prueba");
+
+  const tikfinityUpdate = await fetch(baseUrl + "/api/now-playing", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer " + token
+    },
+    body: JSON.stringify({
+      source: "tikfinity",
+      title: "Solicitud del chat",
+      artist: "Artista TikTok",
+      artworkUrl: "https://i.scdn.co/image/abc",
+      durationMs: 180000,
+      progressMs: 0,
+      isPlaying: true
+    })
+  });
+  assert.equal(tikfinityUpdate.status, 200, "El puente debe aceptar la fuente tikfinity");
+
+  const tikfinityStateResponse = await fetch(baseUrl + "/api/now-playing");
+  const tikfinityTrack = await tikfinityStateResponse.json();
+  assert.equal(tikfinityTrack.track?.source, "tikfinity");
+  assert.equal(tikfinityTrack.track?.title, "Solicitud del chat");
+
   const preflight = await fetch(baseUrl + "/api/now-playing", {
     method: "OPTIONS",
     headers: {
@@ -122,7 +175,7 @@ try {
   });
   assert.equal(preflight.status, 204, "El puente debe responder el preflight CORS");
 
-  console.log("OK: overlay HTML/CSS/JS, token, actualización y consulta de estado.");
+  console.log("OK: overlay HTML/CSS/JS, token, actualización, consulta de estado y normalización de TikFinity.");
 } finally {
   child.kill("SIGTERM");
   await Promise.race([once(child, "exit"), delay(1500)]);
