@@ -4,6 +4,7 @@ import { looksLikeSongEvent, normalizeSongEvent } from "./tikfinity-events.mjs";
 export function createTikFinityClient({
   url,
   onSong,
+  onChat,
   onStateChange,
   onEventSeen,
   reconnectBaseMs = 1_000,
@@ -41,6 +42,10 @@ export function createTikFinityClient({
     const eventName = typeof message?.event === "string" ? message.event : "";
     if (!eventName) return;
     onEventSeen?.(eventName);
+    // Los comentarios del chat alimentan las peticiones de canciones (!sr).
+    if (typeof onChat === "function" && eventName.toLowerCase().includes("chat")) {
+      onChat(message.data ?? message);
+    }
     if (!looksLikeSongEvent(eventName)) return;
     const song = normalizeSongEvent(message.data ?? message);
     if (!song) return;
