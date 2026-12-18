@@ -25,7 +25,8 @@ const demoTrack = {
 const SOURCE_NAMES = {
   youtube: "YOUTUBE",
   youtube_music: "YOUTUBE MUSIC",
-  tikfinity: "TIKFINITY"
+  tikfinity: "TIKFINITY",
+  requests: "PETICIONES"
 };
 
 let currentTrackKey = "";

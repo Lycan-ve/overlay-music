@@ -2,15 +2,16 @@ import { HOST } from "./config.mjs";
 import { readJson, sendJson, serveStatic, tokenMatches } from "./http-utils.mjs";
 import { applyTrackPayload, getFreshTrack } from "./track-state.mjs";
 import { tikfinityStatusPayload } from "./status-route.mjs";
+import { handleQueueRoutes } from "./queue-routes.mjs";
 
-export function createRequestHandler({ token, tikfinityState, tikfinityEvents }) {
+export function createRequestHandler({ token, tikfinityState, tikfinityEvents, queue }) {
   return async (request, response) => {
     const url = new URL(request.url || "/", "http://" + HOST);
 
     if (request.method === "OPTIONS") {
       response.writeHead(204, {
         "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        "Access-Control-Allow-Methods": "GET, POST, OPTIONS, DELETE",
         "Access-Control-Allow-Headers": "Authorization, Content-Type",
         "Cache-Control": "no-store",
       });
@@ -31,6 +32,16 @@ export function createRequestHandler({ token, tikfinityState, tikfinityEvents })
       return;
     }
 
+    // Reproductor de peticiones del público.
+    if (request.method === "GET" && url.pathname === "/player") {
+      await serveStatic(response, "player.html", "text/html; charset=utf-8");
+      return;
+    }
+    if (request.method === "GET" && url.pathname === "/player.js") {
+      await serveStatic(response, "player.js", "text/javascript; charset=utf-8");
+      return;
+    }
+
     if (request.method === "GET" && url.pathname === "/api/now-playing") {
       sendJson(response, 200, { track: getFreshTrack() });
       return;
@@ -38,6 +49,17 @@ export function createRequestHandler({ token, tikfinityState, tikfinityEvents })
 
     if (request.method === "GET" && url.pathname === "/api/tikfinity/status") {
       sendJson(response, 200, tikfinityStatusPayload(tikfinityState, tikfinityEvents));
+      return;
+    }
+
+    if (handleQueueRoutes({
+      request,
+      response,
+      pathname: url.pathname,
+      method: request.method,
+      queue,
+      token,
+    })) {
       return;
     }
 
