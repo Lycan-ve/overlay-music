@@ -25,9 +25,16 @@ export async function resolveVideo(apiKey, query) {
     const response = await fetch(url);
     if (!response.ok) return null;
     const data = await response.json();
-    const ids = (data?.items || [])
-      .map((item) => item?.id?.videoId)
-      .filter(Boolean);
+    // Conserva también el título del snippet: es el "Artista - Canción" que
+    // muestran la cola y el overlay.
+    const ids = [];
+    const titles = new Map();
+    for (const item of data?.items || []) {
+      const videoId = item?.id?.videoId;
+      if (!videoId) continue;
+      ids.push(videoId);
+      titles.set(videoId, String(item?.snippet?.title || ""));
+    }
     if (ids.length === 0) return null;
 
     const detailsUrl = new URL(VIDEOS_URL);
@@ -36,7 +43,7 @@ export async function resolveVideo(apiKey, query) {
     detailsUrl.searchParams.set("key", apiKey);
     const detailsResponse = await fetch(detailsUrl);
     if (!detailsResponse.ok) {
-      return { videoId: ids[0], title: "" };
+      return { videoId: ids[0], title: titles.get(ids[0]) || "" };
     }
     const details = await detailsResponse.json();
     const byId = new Map(
@@ -46,7 +53,7 @@ export async function resolveVideo(apiKey, query) {
       const status = byId.get(videoId) || {};
       if (status.embeddable === false) continue;
       if (status.privacyStatus && status.privacyStatus !== "public") continue;
-      return { videoId, title: "" };
+      return { videoId, title: titles.get(videoId) || "" };
     }
     return null;
   } catch {

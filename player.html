@@ -11,7 +11,11 @@
   #panel { padding: 10px 14px; background: rgba(0,0,0,.65); color: #fff; border-radius: 10px; margin: 10px; }
   #now-title { font-size: 18px; font-weight: 600; }
   #now-by { font-size: 13px; opacity: .8; margin-top: 2px; }
-  #next { margin: 6px 0 0; padding: 0 0 0 16px; list-style: disc; font-size: 12px; opacity: .75; }
+  #sr-hint { margin-top: 6px; font-size: 12px; font-weight: 600; color: #ffd166; background: rgba(255,209,102,.12); border: 1px solid rgba(255,209,102,.35); border-radius: 8px; padding: 4px 8px; display: inline-block; }
+  #queue-label { margin: 8px 0 2px; font-size: 11px; letter-spacing: .08em; opacity: .6; text-transform: uppercase; }
+  #queue { margin: 4px 0 0; padding: 0 0 0 18px; list-style: decimal; font-size: 12px; opacity: .85; max-height: 96px; overflow-y: auto; }
+  #queue li { margin: 2px 0; }
+  #queue-empty { list-style: none; margin-left: -18px; opacity: .55; }
 </style>
 </head>
 <body>
@@ -19,8 +23,10 @@
   <div id="video"></div>
   <div id="panel">
     <div id="now-title">Esperando peticiones…</div>
-    <div id="now-by">Escribe !sr &lt;canción&gt; en el chat</div>
-    <ul id="next"></ul>
+    <div id="now-by">La cola está vacía</div>
+    <div id="sr-hint">Escribe en el chat: !sr Artista - Canción</div>
+    <div id="queue-label">Cola</div>
+    <ol id="queue"><li id="queue-empty">Sin peticiones todavía</li></ol>
   </div>
 </div>
 <script src="/player.js"></script>

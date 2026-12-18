@@ -16,7 +16,9 @@ cola que el reproductor del overlay reproduce sola.
 5. Abre el reproductor como fuente "Enlace" de TikTok LIVE Studio u OBS con
    `http://localtest.me:4317/player` (o `127.0.0.1:4317/player` en OBS):
    reproduce la cola con el IFrame de YouTube, muestra "título · pedido por
-   @usuario" y las 3 siguientes. Al terminar (o si un video falla) avanza sola.
+   @usuario", el texto fijo de instrucción "Escribe en el chat: !sr Artista -
+   Canción" y la lista completa de la cola. Al terminar (o si un video falla)
+   avanza sola.
 6. Consulta `GET /api/queue` para ver la cola; `DELETE /api/queue` con el token
    la vacía.
 
@@ -31,6 +33,16 @@ inserción, restricción de edad o bloqueo regional). El puente lo atenúa así:
 - En reproducción, si un video da error (por ejemplo bloqueo regional
   descubierto tarde), el reproductor lo salta y avanza con la siguiente
   petición; igual con peticiones que quedaron sin video resuelto.
+
+## El overlay y las peticiones
+
+El reproductor y la tarjeta de música quedan sincronizados: cuando `/player`
+empieza una petición, el puente la publica como pista de la fuente `requests`,
+de modo que `/overlay` también muestra el título con "pedido por @usuario" y la
+etiqueta PETICIONES. Los títulos vienen del snippet de la búsqueda de YouTube
+(por eso se ven como "Artista - Canción"). Mientras suena una petición, esta
+sustituye temporalmente la pista de la extensión o de TikFinity; al vaciarse la
+cola, el overlay vuelve a ocultarse.
 
 ## Variables de entorno
 

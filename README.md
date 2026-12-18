@@ -5,7 +5,7 @@ Independent, local-first music overlay for OBS. It reads playback metadata from 
 ## Features
 
 - Compact 520 × 110 transparent overlay with title, artist, artwork, playback state, progress and equalizer.
-- Song requests from TikTok chat (`!sr`), played by a built-in YouTube player with a public queue.
+- Song requests from TikTok chat (`!sr`), played by a built-in YouTube player with a public queue, a permanent "!sr Artista - Canción" hint, and the request mirrored on the music card.
 - Local bridge bound to `127.0.0.1`; track and queue state stay in memory, nothing is sent to a hosted backend.
 - Token-protected local endpoint for metadata updates.
 
@@ -34,7 +34,7 @@ Browser Source: `http://127.0.0.1:4317/overlay`, 520 × 110, transparent backgro
 See [docs/song-requests.md](docs/song-requests.md). In short:
 
 1. Viewers type `!sr <song title or YouTube link>` in the TikTok chat (also `!cancion`, `!solicitar`, `!songrequest`).
-2. Add a Browser Source with `http://127.0.0.1:4317/player`: it plays the queue via YouTube's IFrame API and shows "title · requested by @user" plus the next 3 songs.
+2. Add a Browser Source with `http://127.0.0.1:4317/player`: it plays the queue via YouTube's IFrame API, shows "title · requested by @user", the full queue list and the "!sr Artista - Canción" hint; the music card overlay mirrors the request while it plays.
 3. Optional env vars: `YOUTUBE_API_KEY` (resolves titles to videos; without it only links work), `REQUEST_COOLDOWN_SECONDS` (default 60), `MAX_QUEUE` (default 30).
 
 ### TikFinity (TikTok LIVE)

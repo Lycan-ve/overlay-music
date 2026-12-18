@@ -8,9 +8,9 @@ export const TOKEN_FILE = join(ROOT, ".music-bridge-token");
 export const STALE_AFTER_MS = 20_000;
 // Las fuentes que emiten un solo evento por canción (como TikFinity) no envían
 // avances periódicos, así que su estado caduca más despacio.
-export const SOURCE_STALE_AFTER_MS = new Map([["tikfinity", 10 * 60_000]]);
+export const SOURCE_STALE_AFTER_MS = new Map([["tikfinity", 10 * 60_000], ["requests", 15 * 60_000]]);
 export const MAX_BODY_BYTES = 12 * 1024;
-export const ALLOWED_SOURCES = new Set(["youtube", "youtube_music", "tikfinity"]);
+export const ALLOWED_SOURCES = new Set(["youtube", "youtube_music", "tikfinity", "requests"]);
 export const ALLOWED_ARTWORK_HOSTS = new Set([
   "i.ytimg.com",
   "yt3.ggpht.com",

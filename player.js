@@ -3,7 +3,7 @@
 (() => {
   const nowTitle = document.getElementById("now-title");
   const nowBy = document.getElementById("now-by");
-  const nextList = document.getElementById("next");
+  const queueList = document.getElementById("queue");
   let player = null;
   let ready = false;
   let apiLoaded = false;
@@ -14,15 +14,22 @@
     if (playing) {
       nowTitle.textContent = playing.title || playing.query;
       nowBy.textContent = "🎵 pedido por @" + playing.requestedBy;
-    } else if (snapshot.queue.length === 0) {
+    } else {
       nowTitle.textContent = "Esperando peticiones…";
-      nowBy.textContent = "Escribe !sr <canción> en el chat";
+      nowBy.textContent = "La cola está vacía";
     }
-    nextList.innerHTML = "";
-    snapshot.queue.slice(0, 3).forEach((item) => {
+    queueList.innerHTML = "";
+    if (snapshot.queue.length === 0) {
+      const li = document.createElement("li");
+      li.id = "queue-empty";
+      li.textContent = "Sin peticiones todavía";
+      queueList.appendChild(li);
+      return;
+    }
+    snapshot.queue.forEach((item) => {
       const li = document.createElement("li");
       li.textContent = (item.title || item.query) + " · @" + item.requestedBy;
-      nextList.appendChild(li);
+      queueList.appendChild(li);
     });
   }
 

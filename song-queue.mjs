@@ -17,7 +17,7 @@ export function createSongQueue({ cooldownMs = 60_000, maxLength = 30, now = () 
     return !item.videoId && item.query.toLowerCase() === query.toLowerCase();
   }
 
-  function enqueue({ videoId = null, query, requestedBy }) {
+  function enqueue({ videoId = null, title = "", query, requestedBy }) {
     const user = String(requestedBy || "anon").replace(/^@/, "").slice(0, 40);
     if (!query) return reject("empty");
     const elapsed = now() - (lastRequestAt.get(user) || 0);
@@ -29,7 +29,7 @@ export function createSongQueue({ cooldownMs = 60_000, maxLength = 30, now = () 
     const item = {
       id: nextId,
       videoId,
-      title: "",
+      title: String(title || "").slice(0, 180),
       query,
       requestedBy: user,
       requestedAt: now(),
